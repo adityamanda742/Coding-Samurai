@@ -1,0 +1,323 @@
+import React, { useState, useEffect } from 'react';
+import { Search, Star, Calendar, Info, Film, X, Loader2, Popcorn, PlayCircle } from 'lucide-react';
+
+// --- Configuration ---
+// To use real live data, replace this empty string with your TMDB API Key from https://www.themoviedb.org/
+const TMDB_API_KEY = ''; 
+const BASE_URL = 'https://api.themoviedb.org/3';
+const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
+
+// --- Mock Data (Fallback if no API key is present) ---
+const FALLBACK_MOVIES = [
+  {
+    id: 1,
+    title: "RRR",
+    overview: "A fictitious story about two legendary revolutionaries and their journey away from home before they started fighting for their country in 1920s.",
+    release_date: "2022-03-24",
+    vote_average: 7.8,
+    poster_path: null,
+    fallback_image: "https://images.unsplash.com/photo-1599839619722-39751411ea63?auto=format&fit=crop&q=80&w=500"
+  },
+  {
+    id: 2,
+    title: "Baahubali: The Beginning",
+    overview: "In ancient India, an adventurous and daring man becomes involved in a decades-old feud between two warring people.",
+    release_date: "2015-07-10",
+    vote_average: 7.5,
+    poster_path: null,
+    fallback_image: "https://images.unsplash.com/photo-1582711012115-32a24900a6f4?auto=format&fit=crop&q=80&w=500"
+  },
+  {
+    id: 3,
+    title: "Baahubali 2: The Conclusion",
+    overview: "When Shiva, the son of Bahubali, learns about his heritage, he begins to look for answers. His story is juxtaposed with past events that unfolded in the Mahishmati Kingdom.",
+    release_date: "2017-04-28",
+    vote_average: 7.9,
+    poster_path: null,
+    fallback_image: "https://images.unsplash.com/photo-1605806616949-1e87b487cb2a?auto=format&fit=crop&q=80&w=500"
+  },
+  {
+    id: 4,
+    title: "Pushpa: The Rise - Part 1",
+    overview: "A labourer rises through the ranks of a red sandal smuggling syndicate, making some powerful enemies in the process.",
+    release_date: "2021-12-16",
+    vote_average: 7.3,
+    poster_path: null,
+    fallback_image: "https://images.unsplash.com/photo-1516961642265-531546e84af2?auto=format&fit=crop&q=80&w=500"
+  },
+  {
+    id: 5,
+    title: "Ala Vaikunthapurramuloo",
+    overview: "Fate plays a vital role in the life of Bantu, who is hated and neglected by his father. His life undergoes a massive change when he learns the truth of his birth.",
+    release_date: "2020-01-11",
+    vote_average: 7.2,
+    poster_path: null,
+    fallback_image: "https://images.unsplash.com/photo-1603233720066-1ce0afba41f3?auto=format&fit=crop&q=80&w=500"
+  },
+  {
+    id: 6,
+    title: "Kalki 2898 AD",
+    overview: "A modern-day avatar of Vishnu, a Hindu god, who is believed to have descended to earth to protect the world from evil forces.",
+    release_date: "2024-06-27",
+    vote_average: 7.6,
+    poster_path: null,
+    fallback_image: "https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?auto=format&fit=crop&q=80&w=500"
+  },
+  {
+    id: 7,
+    title: "Arjun Reddy",
+    overview: "A short-tempered house surgeon gets used to drugs and drinks when his girlfriend is forced to marry another person.",
+    release_date: "2017-08-25",
+    vote_average: 7.5,
+    poster_path: null,
+    fallback_image: "https://images.unsplash.com/photo-1576086213369-97a306d36557?auto=format&fit=crop&q=80&w=500"
+  },
+  {
+    id: 8,
+    title: "Salaar: Part 1 - Ceasefire",
+    overview: "A gang leader tries to keep a promise made to his dying friend and takes on the other criminal gangs.",
+    release_date: "2023-12-22",
+    vote_average: 7.1,
+    poster_path: null,
+    fallback_image: "https://images.unsplash.com/photo-1509281373149-e957c6296406?auto=format&fit=crop&q=80&w=500"
+  }
+];
+
+export default function App() {
+  const [movies, setMovies] = [useState([]), useState([])][0];
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMovie, setSelectedMovie] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetchMovies();
+  }, []);
+
+  const fetchMovies = async (query = '') => {
+    setLoading(true);
+    setError('');
+
+    try {
+      if (!TMDB_API_KEY) {
+        // --- Mock Data Mode (Simulating network delay) ---
+        setTimeout(() => {
+          if (query) {
+            const filtered = FALLBACK_MOVIES.filter(m => 
+              m.title.toLowerCase().includes(query.toLowerCase())
+            );
+            setMovies(filtered);
+          } else {
+            setMovies(FALLBACK_MOVIES);
+          }
+          setLoading(false);
+        }, 800);
+        return;
+      }
+
+      // --- Real API Mode ---
+      const endpoint = query 
+        ? `${BASE_URL}/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}`
+        : `${BASE_URL}/movie/popular?api_key=${TMDB_API_KEY}`;
+        
+      const response = await fetch(endpoint);
+      if (!response.ok) throw new Error('Failed to fetch from TMDb');
+      
+      const data = await response.json();
+      setMovies(data.results);
+    } catch (err) {
+      console.error(err);
+      setError('Failed to load movies. Falling back to demo data.');
+      setMovies(FALLBACK_MOVIES);
+    } finally {
+      if (TMDB_API_KEY) setLoading(false);
+    }
+  };
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    fetchMovies(searchQuery);
+  };
+
+  const getImageUrl = (movie) => {
+    if (movie.poster_path) {
+      return `${IMAGE_BASE_URL}${movie.poster_path}`;
+    }
+    return movie.fallback_image || "https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&q=80&w=500";
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'Unknown Date';
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-200 font-sans">
+      {/* Header & Search */}
+      <header className="bg-slate-900 border-b border-slate-800 sticky top-0 z-10 shadow-lg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center space-x-3 w-full sm:w-auto">
+              <div className="bg-indigo-600 p-2 rounded-lg">
+                <Popcorn className="h-6 w-6 text-white" />
+              </div>
+              <h1 className="text-2xl font-bold text-white tracking-tight">CineSearch</h1>
+            </div>
+            
+            <form onSubmit={handleSearch} className="w-full sm:w-96 relative">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search for a movie..."
+                className="w-full bg-slate-800 text-white placeholder-slate-400 border border-slate-700 rounded-full py-2.5 pl-11 pr-4 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+              />
+              <Search className="absolute left-4 top-3 h-5 w-5 text-slate-400" />
+              <button 
+                type="submit" 
+                className="hidden"
+              >
+                Search
+              </button>
+            </form>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {!TMDB_API_KEY && (
+          <div className="bg-slate-800/50 border border-indigo-500/30 text-indigo-200 px-4 py-3 rounded-xl mb-8 flex items-start gap-3">
+            <Info className="h-5 w-5 mt-0.5 flex-shrink-0 text-indigo-400" />
+            <p className="text-sm">
+              <strong>Demo Mode:</strong> The app is currently displaying mock data. To see real movies, add your TMDb API key to the <code className="bg-slate-800 px-1.5 py-0.5 rounded text-indigo-300">TMDB_API_KEY</code> constant in the code.
+            </p>
+          </div>
+        )}
+
+        {error && (
+          <div className="bg-red-900/30 border border-red-800 text-red-200 px-4 py-3 rounded-xl mb-8">
+            {error}
+          </div>
+        )}
+
+        <div className="mb-6 flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-white">
+            {searchQuery ? `Search Results for "${searchQuery}"` : "Popular Highlights"}
+          </h2>
+        </div>
+
+        {loading ? (
+          <div className="flex flex-col items-center justify-center h-64 text-slate-400">
+            <Loader2 className="h-10 w-10 animate-spin text-indigo-500 mb-4" />
+            <p>Loading movies...</p>
+          </div>
+        ) : movies.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-64 text-slate-400">
+            <Film className="h-12 w-12 mb-4 opacity-20" />
+            <p className="text-lg">No movies found matching your search.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
+            {movies.map((movie) => (
+              <div 
+                key={movie.id}
+                onClick={() => setSelectedMovie(movie)}
+                className="group relative bg-slate-900 rounded-2xl overflow-hidden cursor-pointer border border-slate-800 hover:border-indigo-500/50 transition-all duration-300 hover:shadow-2xl hover:shadow-indigo-500/20 hover:-translate-y-1"
+              >
+                <div className="aspect-[2/3] w-full overflow-hidden bg-slate-800">
+                  <img 
+                    src={getImageUrl(movie)} 
+                    alt={movie.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                </div>
+                <div className="absolute top-2 right-2 bg-slate-900/80 backdrop-blur-md px-2 py-1 rounded-lg border border-slate-700/50 flex items-center gap-1 shadow-lg">
+                  <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
+                  <span className="text-xs font-bold text-white">
+                    {movie.vote_average ? movie.vote_average.toFixed(1) : 'NR'}
+                  </span>
+                </div>
+                <div className="p-4">
+                  <h3 className="font-semibold text-sm text-slate-100 line-clamp-1 mb-1 group-hover:text-indigo-400 transition-colors">
+                    {movie.title}
+                  </h3>
+                  <p className="text-xs text-slate-500 flex items-center gap-1">
+                    <Calendar className="h-3 w-3" />
+                    {movie.release_date ? movie.release_date.split('-')[0] : 'TBA'}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Movie Details Modal */}
+      {selectedMovie && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div 
+            className="absolute inset-0" 
+            onClick={() => setSelectedMovie(null)}
+          ></div>
+          <div className="relative w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row max-h-[90vh] animate-in zoom-in-95 duration-200">
+            
+            <button 
+              onClick={() => setSelectedMovie(null)}
+              className="absolute top-4 right-4 z-10 bg-slate-900/50 hover:bg-slate-800 text-white p-2 rounded-full backdrop-blur-md transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="md:w-2/5 aspect-[2/3] md:aspect-auto h-64 md:h-auto bg-slate-800 flex-shrink-0">
+              <img 
+                src={getImageUrl(selectedMovie)} 
+                alt={selectedMovie.title}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            
+            <div className="p-6 md:p-8 flex-1 overflow-y-auto">
+              <h2 className="text-3xl font-bold text-white mb-2 leading-tight">
+                {selectedMovie.title}
+              </h2>
+              
+              <div className="flex flex-wrap items-center gap-4 text-sm text-slate-400 mb-6">
+                <div className="flex items-center gap-1.5 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700/50">
+                  <Calendar className="h-4 w-4 text-indigo-400" />
+                  <span>{formatDate(selectedMovie.release_date)}</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700/50">
+                  <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                  <span className="font-semibold text-slate-200">
+                    {selectedMovie.vote_average ? selectedMovie.vote_average.toFixed(1) : 'NR'}
+                  </span>
+                  <span className="text-slate-500 text-xs">/ 10</span>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider">Overview</h3>
+                <p className="text-slate-300 leading-relaxed text-sm md:text-base">
+                  {selectedMovie.overview || "No overview available for this movie."}
+                </p>
+              </div>
+
+              {/* Action Buttons (Mock functionality) */}
+              <div className="mt-8 flex gap-3">
+                <button className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3 px-4 rounded-xl font-medium transition-colors flex items-center justify-center gap-2">
+                  <PlayCircle className="h-5 w-5" />
+                  Watch Trailer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
