@@ -1,0 +1,244 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Delete } from 'lucide-react';
+
+export default function App() {
+  const [currentValue, setCurrentValue] = useState('0');
+  const [previousValue, setPreviousValue] = useState(null);
+  const [operator, setOperator] = useState(null);
+  const [isNewInput, setIsNewInput] = useState(false);
+  const [equation, setEquation] = useState('');
+
+  // Perform calculation based on current state
+  const calculate = (a, b, op) => {
+    const numA = parseFloat(a);
+    const numB = parseFloat(b);
+    if (isNaN(numA) || isNaN(numB)) return '';
+
+    // Precision handling to avoid floating point errors (e.g., 0.1 + 0.2)
+    const precision = 10000000000; 
+
+    switch (op) {
+      case '+':
+        return (Math.round((numA + numB) * precision) / precision).toString();
+      case '-':
+        return (Math.round((numA - numB) * precision) / precision).toString();
+      case '×':
+        return (Math.round((numA * numB) * precision) / precision).toString();
+      case '÷':
+        if (numB === 0) return 'Error';
+        return (Math.round((numA / numB) * precision) / precision).toString();
+      default:
+        return b.toString();
+    }
+  };
+
+  const handleNumber = useCallback((numString) => {
+    if (currentValue === 'Error') {
+      setCurrentValue(numString);
+      setIsNewInput(false);
+      return;
+    }
+
+    if (isNewInput) {
+      setCurrentValue(numString);
+      setIsNewInput(false);
+    } else {
+      // Prevent multiple leading zeros
+      if (currentValue === '0' && numString === '0') return;
+      // Replace initial zero
+      if (currentValue === '0' && numString !== '.') {
+        setCurrentValue(numString);
+      } else {
+        // Prevent exceeding sensible length
+        if (currentValue.length < 15) {
+          setCurrentValue(currentValue + numString);
+        }
+      }
+    }
+  }, [currentValue, isNewInput]);
+
+  const handleDecimal = useCallback(() => {
+    if (currentValue === 'Error') {
+      setCurrentValue('0.');
+      setIsNewInput(false);
+      return;
+    }
+
+    if (isNewInput) {
+      setCurrentValue('0.');
+      setIsNewInput(false);
+      return;
+    }
+
+    if (!currentValue.includes('.')) {
+      setCurrentValue(currentValue + '.');
+    }
+  }, [currentValue, isNewInput]);
+
+  const handleOperator = useCallback((op) => {
+    if (currentValue === 'Error') return;
+
+    if (operator && !isNewInput && previousValue !== null) {
+      const result = calculate(previousValue, currentValue, operator);
+      setCurrentValue(result);
+      setPreviousValue(result);
+      setEquation(`${result} ${op}`);
+    } else {
+      setPreviousValue(currentValue);
+      setEquation(`${currentValue} ${op}`);
+    }
+    
+    setOperator(op);
+    setIsNewInput(true);
+  }, [currentValue, isNewInput, operator, previousValue]);
+
+  const handleEqual = useCallback(() => {
+    if (!operator || previousValue === null || isNewInput) return;
+
+    const result = calculate(previousValue, currentValue, operator);
+    setEquation(`${previousValue} ${operator} ${currentValue} =`);
+    setCurrentValue(result);
+    setPreviousValue(null);
+    setOperator(null);
+    setIsNewInput(true);
+  }, [currentValue, operator, previousValue, isNewInput]);
+
+  const handleClear = useCallback(() => {
+    setCurrentValue('0');
+    setPreviousValue(null);
+    setOperator(null);
+    setIsNewInput(false);
+    setEquation('');
+  }, []);
+
+  const handleDelete = useCallback(() => {
+    if (isNewInput || currentValue === 'Error') return;
+    
+    if (currentValue.length > 1) {
+      setCurrentValue(currentValue.slice(0, -1));
+    } else {
+      setCurrentValue('0');
+    }
+  }, [currentValue, isNewInput]);
+
+  const handleToggleSign = useCallback(() => {
+    if (currentValue === 'Error' || currentValue === '0') return;
+    setCurrentValue(currentValue.startsWith('-') ? currentValue.slice(1) : '-' + currentValue);
+  }, [currentValue]);
+
+  // Keyboard support
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const key = e.key;
+      
+      if (/[0-9]/.test(key)) {
+        handleNumber(key);
+      } else if (key === '.') {
+        handleDecimal();
+      } else if (key === '+' || key === '-') {
+        handleOperator(key);
+      } else if (key === '*') {
+        handleOperator('×');
+      } else if (key === '/') {
+        e.preventDefault(); // Prevent quick-search in some browsers
+        handleOperator('÷');
+      } else if (key === 'Enter' || key === '=') {
+        e.preventDefault();
+        handleEqual();
+      } else if (key === 'Backspace') {
+        handleDelete();
+      } else if (key === 'Escape' || key === 'Delete') {
+        handleClear();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleNumber, handleDecimal, handleOperator, handleEqual, handleDelete, handleClear]);
+
+  // Format large numbers with commas for readability, excluding the decimal part while typing
+  const formatDisplay = (val) => {
+    if (val === 'Error') return val;
+    if (val === '-') return val;
+    
+    const parts = val.toString().split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return parts.join('.');
+  };
+
+  // Helper component for calculator buttons to keep grid tidy
+  const CalcButton = ({ onClick, className = "", children, variant = "default" }) => {
+    const baseStyles = "h-16 rounded-2xl text-2xl font-medium transition-all duration-150 active:scale-95 flex items-center justify-center select-none";
+    
+    const variants = {
+      default: "bg-gray-800 text-gray-100 hover:bg-gray-700 active:bg-gray-600",
+      operator: "bg-indigo-600 text-white hover:bg-indigo-500 active:bg-indigo-700",
+      action: "bg-gray-600 text-gray-200 hover:bg-gray-500 active:bg-gray-400",
+      equal: "bg-emerald-600 text-white hover:bg-emerald-500 active:bg-emerald-700",
+      danger: "bg-rose-600 text-white hover:bg-rose-500 active:bg-rose-700",
+    };
+
+    return (
+      <button 
+        onClick={onClick} 
+        className={`${baseStyles} ${variants[variant]} ${className}`}
+      >
+        {children}
+      </button>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4 font-sans selection:bg-transparent">
+      <div className="w-full max-w-sm bg-gray-900 rounded-[2rem] shadow-2xl overflow-hidden border border-gray-800">
+        
+        {/* Display Area */}
+        <div className="p-6 pb-4 bg-gray-900 flex flex-col items-end justify-end h-40">
+          <div className="text-gray-400 text-sm h-6 mb-2 tracking-wider overflow-hidden text-ellipsis whitespace-nowrap w-full text-right">
+            {equation}
+          </div>
+          <div 
+            className="text-white font-light tracking-tight overflow-hidden text-ellipsis whitespace-nowrap w-full text-right"
+            style={{ fontSize: currentValue.length > 10 ? '2.5rem' : '3.5rem', lineHeight: '1.1' }}
+          >
+            {formatDisplay(currentValue)}
+          </div>
+        </div>
+
+        {/* Keypad Area */}
+        <div className="p-4 grid grid-cols-4 gap-3 bg-gray-950 rounded-t-[2rem]">
+          {/* Row 1 */}
+          <CalcButton onClick={handleClear} variant="danger">C</CalcButton>
+          <CalcButton onClick={handleToggleSign} variant="action">±</CalcButton>
+          <CalcButton onClick={handleDelete} variant="action">
+            <Delete size={24} strokeWidth={2.5} />
+          </CalcButton>
+          <CalcButton onClick={() => handleOperator('÷')} variant="operator">÷</CalcButton>
+
+          {/* Row 2 */}
+          <CalcButton onClick={() => handleNumber('7')}>7</CalcButton>
+          <CalcButton onClick={() => handleNumber('8')}>8</CalcButton>
+          <CalcButton onClick={() => handleNumber('9')}>9</CalcButton>
+          <CalcButton onClick={() => handleOperator('×')} variant="operator">×</CalcButton>
+
+          {/* Row 3 */}
+          <CalcButton onClick={() => handleNumber('4')}>4</CalcButton>
+          <CalcButton onClick={() => handleNumber('5')}>5</CalcButton>
+          <CalcButton onClick={() => handleNumber('6')}>6</CalcButton>
+          <CalcButton onClick={() => handleOperator('-')} variant="operator">−</CalcButton>
+
+          {/* Row 4 */}
+          <CalcButton onClick={() => handleNumber('1')}>1</CalcButton>
+          <CalcButton onClick={() => handleNumber('2')}>2</CalcButton>
+          <CalcButton onClick={() => handleNumber('3')}>3</CalcButton>
+          <CalcButton onClick={() => handleOperator('+')} variant="operator">+</CalcButton>
+
+          {/* Row 5 */}
+          <CalcButton onClick={() => handleNumber('0')} className="col-span-2">0</CalcButton>
+          <CalcButton onClick={handleDecimal}>.</CalcButton>
+          <CalcButton onClick={handleEqual} variant="equal">=</CalcButton>
+        </div>
+      </div>
+    </div>
+  );
+}
